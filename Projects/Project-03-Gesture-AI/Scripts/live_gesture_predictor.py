@@ -11,8 +11,14 @@ mp_draw = mp.solutions.drawing_utils
 cap = cv2.VideoCapture(0)
 
 while True:
+    
     ret, frame = cap.read()
-    frame = cv2.flip(frame, 1)
+    if not ret:
+        print("❌ Failed to grab frame from camera.")
+        continue
+
+    frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+
     rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
     results = hands.process(rgb)
 
