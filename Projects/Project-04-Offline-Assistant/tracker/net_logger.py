@@ -1,47 +1,35 @@
 import psutil
 import time
 import csv
-from datetime import datetime
 import os
+from datetime import datetime
 
-# Constants
-LOG_INTERVAL = 60  # seconds
-CSV_FILE = "logs/usage.csv"
+LOG_FILE = "logs/usage.csv"
+LOG_INTERVAL = 60  # log every 60 seconds
 
-os.makedirs("logs", exist_ok=True)
-
-def get_network_usage():
-    counters = psutil.net_io_counters()
-    return counters.bytes_sent, counters.bytes_recv
-
-def log_to_csv(timestamp, upload, download):
-    file_exists = os.path.isfile(CSV_FILE)
-    with open(CSV_FILE, "a", newline="") as f:
-        writer = csv.writer(f)
-        if not file_exists:
+def init_csv():
+    if not os.path.exists("logs"):
+        os.makedirs("logs")
+    if not os.path.isfile(LOG_FILE):
+        with open(LOG_FILE, mode="w", newline="") as f:
+            writer = csv.writer(f)
             writer.writerow(["Timestamp", "Upload (MB)", "Download (MB)"])
-        writer.writerow([timestamp, f"{upload:.2f}", f"{download:.2f}"])
 
-def main():
-    print("📡 PGX Data Logger Started...")
-    last_sent, last_recv = get_network_usage()
+def log_usage():
+    init_csv()
+    old_stats = psutil.net_io_counters()
+    while True:
+        time.sleep(LOG_INTERVAL)
+        new_stats = psutil.net_io_counters()
+        upload = (new_stats.bytes_sent - old_stats.bytes_sent) / (1024 * 1024)
+        download = (new_stats.bytes_recv - old_stats.bytes_recv) / (1024 * 1024)
+        old_stats = new_stats
 
-    try:
-        while True:
-            time.sleep(LOG_INTERVAL)
-            current_sent, current_recv = get_network_usage()
-            upload_mb = (current_sent - last_sent) / (1024 * 1024)
-            download_mb = (current_recv - last_recv) / (1024 * 1024)
-            timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-
-            log_to_csv(timestamp, upload_mb, download_mb)
-
-            print(f"[{timestamp}] Upload: {upload_mb:.2f} MB | Download: {download_mb:.2f} MB")
-
-            last_sent, last_recv = current_sent, current_recv
-
-    except KeyboardInterrupt:
-        print("\n🛑 PGX Logger Stopped.")
+        timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        with open(LOG_FILE, mode="a", newline="") as f:
+            writer = csv.writer(f)
+            writer.writerow([timestamp, round(upload, 2), round(download, 2)])
+        print(f"[{timestamp}] Upload: {upload:.2f} MB | Download: {download:.2f} MB")
 
 if __name__ == "__main__":
-    main()
+    log_usage()
