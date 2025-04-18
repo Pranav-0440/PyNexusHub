@@ -1,6 +1,3 @@
-# face_recognition/register_face.py
-
-import face_recognition
 import cv2
 import os
 import sqlite3
@@ -9,12 +6,14 @@ DB_PATH = os.path.join("database", "guests.db")
 FACE_DIR = os.path.join("assets", "guest_faces")
 
 def register_new_guest():
-    name = input("Enter guest name: ").strip()
-    if not name:
-        print("Name cannot be empty.")
-        return
+    name = input("Enter guest name: ")
 
-    # Connect to DB and insert guest
+    # Create guest_faces folder if it doesn't exist
+    os.makedirs(FACE_DIR, exist_ok=True)
+    guest_folder = os.path.join(FACE_DIR, name.replace(" ", "_"))
+    os.makedirs(guest_folder, exist_ok=True)
+
+    # Insert guest into database
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
     cursor.execute("INSERT INTO guests (name, visits, last_visit) VALUES (?, ?, datetime('now'))", (name, 1))
@@ -22,25 +21,21 @@ def register_new_guest():
     conn.commit()
     conn.close()
 
-    # Create folder to store guest face
-    guest_dir = os.path.join(FACE_DIR, str(guest_id))
-    os.makedirs(guest_dir, exist_ok=True)
-
-    # Open webcam and capture face
+    # Start webcam and capture one image
     cap = cv2.VideoCapture(0)
-    print("Capturing face. Press 's' to save, 'q' to quit.")
-    while True:
-        ret, frame = cap.read()
-        if not ret:
-            break
-        cv2.imshow("Register Face", frame)
-        key = cv2.waitKey(1)
-        if key == ord('s'):
-            image_path = os.path.join(guest_dir, "face.jpg")
-            cv2.imwrite(image_path, frame)
-            print(f"Face saved at {image_path}")
-            break
-        elif key == ord('q'):
-            break
+    if not cap.isOpened():
+        print("Error: Could not open webcam.")
+        return
+
+    print("Capturing image. Please stay still...")
+
+    ret, frame = cap.read()
+    if ret:
+        img_name = f"{name.replace(' ', '_')}_{guest_id}.jpg"
+        img_path = os.path.join(guest_folder, img_name)
+        cv2.imwrite(img_path, frame)
+        print(f"Image saved to: {img_path}")
+    else:
+        print("Failed to capture image.")
+
     cap.release()
-    cv2.destroyAllWindows()
