@@ -3,6 +3,7 @@ import face_recognition
 import os
 import pickle
 import sqlite3
+from order_tracking.order_manager import create_order
 
 DATA_DIR = "assets/guest_faces"
 
@@ -39,7 +40,10 @@ def recognize_guest():
                 guest_name = known_names[match_index]
                 print(f"[MATCH] Welcome back, {guest_name}!")
 
-                update_guest_log(guest_name)
+                # Process the guest's order
+                order_total = float(input(f"Enter the total amount for {guest_name}'s order: $"))
+                create_order(guest_name, order_total)
+
                 cam.release()
                 cv2.destroyAllWindows()
                 return
@@ -51,28 +55,6 @@ def recognize_guest():
     cam.release()
     cv2.destroyAllWindows()
     print("[INFO] No match found.")
-
-def update_guest_log(name):
-    conn = sqlite3.connect("database/guests.db")
-    cursor = conn.cursor()
-    cursor.execute("SELECT * FROM guests WHERE name=?", (name,))
-    result = cursor.fetchone()
-
-    if result:
-        visits = result[2] + 1
-        orders = result[3]
-        cursor.execute("UPDATE guests SET visits=? WHERE name=?", (visits, name))
-        print(f"[UPDATED] Visit #{visits}. Total Orders: {orders}")
-
-        if visits >= 3 and orders >= 5:
-            print("[🎉 OFFER] Eligible for loyalty discount!")
-
-    else:
-        cursor.execute("INSERT INTO guests (name) VALUES (?)", (name,))
-        print("[NEW] First-time guest logged.")
-
-    conn.commit()
-    conn.close()
 
 if __name__ == "__main__":
     recognize_guest()
