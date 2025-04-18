@@ -1,5 +1,3 @@
-# face_recognition/register_guest.py
-
 import os
 import cv2
 import face_recognition
