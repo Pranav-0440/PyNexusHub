@@ -1,60 +1,39 @@
-import cv2
+# face_recognition/register_guest.py
+
 import face_recognition
+import cv2
 import os
-import pickle
 import sqlite3
-from order_tracking.order_manager import create_order
 
-DATA_DIR = "assets/guest_faces"
+def register_guest():
+    name = input("Enter guest name: ")
+    guest_id = input("Assign Guest ID: ")
 
-def load_known_faces():
-    known_encodings = []
-    known_names = []
-    for file in os.listdir(DATA_DIR):
-        if file.endswith(".pkl"):
-            name = file[:-4]
-            with open(os.path.join(DATA_DIR, file), "rb") as f:
-                encoding = pickle.load(f)
-                known_encodings.append(encoding)
-                known_names.append(name)
-    return known_encodings, known_names
+    # Connect to DB
+    conn = sqlite3.connect("database/guests.db")
+    cursor = conn.cursor()
 
-def recognize_guest():
-    known_encodings, known_names = load_known_faces()
+    # Save initial data
+    cursor.execute("INSERT INTO guests (id, name, visits, total_orders) VALUES (?, ?, ?, ?)", 
+                   (guest_id, name, 1, 0))
+    conn.commit()
+    conn.close()
+
+    # Face capture
     cam = cv2.VideoCapture(0)
-    print("[INFO] Scanning for known faces...")
+    print("Capturing face. Press 's' to save...")
 
     while True:
         ret, frame = cam.read()
         if not ret:
             break
+        cv2.imshow("Register Face", frame)
 
-        rgb_frame = frame[:, :, ::-1]
-        face_locations = face_recognition.face_locations(rgb_frame)
-        face_encodings = face_recognition.face_encodings(rgb_frame, face_locations)
-
-        for encoding in face_encodings:
-            matches = face_recognition.compare_faces(known_encodings, encoding)
-            if True in matches:
-                match_index = matches.index(True)
-                guest_name = known_names[match_index]
-                print(f"[MATCH] Welcome back, {guest_name}!")
-
-                # Process the guest's order
-                order_total = float(input(f"Enter the total amount for {guest_name}'s order: $"))
-                create_order(guest_name, order_total)
-
-                cam.release()
-                cv2.destroyAllWindows()
-                return
-
-        cv2.imshow("Face Recognition - Press 'q' to quit", frame)
-        if cv2.waitKey(1) & 0xFF == ord('q'):
+        if cv2.waitKey(1) & 0xFF == ord('s'):
+            path = f"assets/guest_faces/{guest_id}.jpg"
+            cv2.imwrite(path, frame)
+            print(f"Face saved to {path}")
             break
 
     cam.release()
     cv2.destroyAllWindows()
-    print("[INFO] No match found.")
-
-if __name__ == "__main__":
-    recognize_guest()
