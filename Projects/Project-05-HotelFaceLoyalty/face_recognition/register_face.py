@@ -13,12 +13,12 @@ def register_new_guest():
         print("❌ Invalid name. Please enter a valid full name.")
         return
 
-    # Create guest_faces folder if it doesn't exist
+    # Create guest folder
     os.makedirs(FACE_DIR, exist_ok=True)
     guest_folder = os.path.join(FACE_DIR, name.replace(" ", "_"))
     os.makedirs(guest_folder, exist_ok=True)
 
-    # Insert guest into database
+    # Insert guest into DB
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
     cursor.execute(
@@ -29,21 +29,32 @@ def register_new_guest():
     conn.commit()
     conn.close()
 
-    # Start webcam and capture one image
+    # Start webcam
     cap = cv2.VideoCapture(0)
     if not cap.isOpened():
         print("Error: Could not open webcam.")
         return
 
-    print("Capturing image. Please stay still...")
+    print("📸 Press 's' to save photo, 'q' to cancel.")
 
-    ret, frame = cap.read()
-    if ret:
-        img_name = f"{name.replace(' ', '_')}_{guest_id}.jpg"
-        img_path = os.path.join(guest_folder, img_name)
-        cv2.imwrite(img_path, frame)
-        print(f"✅ Image saved to: {img_path}")
-    else:
-        print("❌ Failed to capture image.")
+    while True:
+        ret, frame = cap.read()
+        if not ret:
+            print("❌ Failed to grab frame.")
+            break
+
+        cv2.imshow("Register Face", frame)
+        key = cv2.waitKey(1) & 0xFF
+
+        if key == ord('s'):
+            img_name = f"{name.replace(' ', '_')}_{guest_id}.jpg"
+            img_path = os.path.join(guest_folder, img_name)
+            cv2.imwrite(img_path, frame)
+            print(f"✅ Image saved to: {img_path}")
+            break
+        elif key == ord('q'):
+            print("❌ Registration canceled.")
+            break
 
     cap.release()
+    cv2.destroyAllWindows()
