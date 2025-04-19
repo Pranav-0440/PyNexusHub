@@ -1,7 +1,7 @@
 # guest_face_system/checkin_order.py
 
-import cv2
 import os
+import cv2
 import sqlite3
 from datetime import datetime
 from deepface import DeepFace
@@ -21,56 +21,64 @@ def get_guest_id(name):
 def update_guest_visit(name):
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
-    cursor.execute("UPDATE guests SET visits = visits + 1, last_visit = ? WHERE name = ?", 
-                   (datetime.now().strftime("%Y-%m-%d %H:%M:%S"), name))
+    cursor.execute(
+        "UPDATE guests SET visits = visits + 1, last_visit = ? WHERE name = ?",
+        (datetime.now().strftime("%Y-%m-%d %H:%M:%S"), name)
+    )
     conn.commit()
     conn.close()
 
-def capture_temp_image(filename="temp.jpg"):
-    cam = cv2.VideoCapture(0)
-    if not cam.isOpened():
-        print("Cannot open camera.")
-        return None
-
-    print("Capturing image for check-in...")
-    while True:
-        ret, frame = cam.read()
-        if not ret:
-            print("Failed to grab frame.")
-            break
-        cv2.imshow("Check-in Camera", frame)
-        if cv2.waitKey(1) & 0xFF == ord('s'):
-            cv2.imwrite(filename, frame)
-            break
-
-    cam.release()
-    cv2.destroyAllWindows()
-    return filename if os.path.exists(filename) else None
+def extract_name_from_path(path):
+    folder = os.path.basename(os.path.dirname(path))
+    return folder.replace("_", " ")
 
 def checkin_and_order():
-    temp_img_path = capture_temp_image()
-    if not temp_img_path:
-        print("Image capture failed.")
-        return
+    cap = cv2.VideoCapture(0)
+    print("🔍 Scanning for face. Press 'q' to cancel.")
 
-    try:
-        result = DeepFace.find(img_path=temp_img_path, db_path=KNOWN_FACES_DIR, enforce_detection=False)
-        if result and not result[0].empty:
-            guest_path = result[0].iloc[0]['identity']
-            guest_name = os.path.basename(os.path.dirname(guest_path))  # Assuming folder name = guest name
+    while True:
+        ret, frame = cap.read()
+        if not ret:
+            print("❌ Failed to read from camera.")
+            break
 
-            print(f"Welcome back, {guest_name}!")
-            update_guest_visit(guest_name)
-            guest_id = get_guest_id(guest_name)
-            if guest_id:
-                track_order(guest_id)
-            else:
-                print("Guest ID not found in database.")
-        else:
-            print("Face not recognized.")
+        cv2.imshow("Check-in Camera", frame)
 
-    except Exception as e:
-        print(f"Recognition failed: {e}")
+        # Save a temp image to compare
+        temp_img_path = "temp.jpg"
+        cv2.imwrite(temp_img_path, frame)
 
-    if os.path.exists(temp_img_path):
-        os.remove(temp_img_path)
+        try:
+            result = DeepFace.find(
+                img_path=temp_img_path,
+                db_path=KNOWN_FACES_DIR,
+                enforce_detection=True,
+                detector_backend="opencv"  # or "mediapipe" or "retinaface"
+            )
+
+            if len(result[0]) > 0:
+                matched_path = result[0].iloc[0]["identity"]
+                guest_name = extract_name_from_path(matched_path)
+                print(f"✅ Welcome back, {guest_name}!")
+
+                update_guest_visit(guest_name)
+                guest_id = get_guest_id(guest_name)
+                if guest_id:
+                    track_order(guest_id)
+                else:
+                    print("⚠️ Guest ID not found in database.")
+
+                cap.release()
+                cv2.destroyAllWindows()
+                os.remove(temp_img_path)
+                return
+
+        except Exception as e:
+            print("⚠️ Face not detected or comparison failed:", str(e))
+
+        if cv2.waitKey(1) & 0xFF == ord('q'):
+            break
+
+    cap.release()
+    cv2.destroyAllWindows()
+    print("👤 Face not recognized or cancelled.")
