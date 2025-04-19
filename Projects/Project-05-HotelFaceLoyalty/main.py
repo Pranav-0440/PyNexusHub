@@ -9,10 +9,10 @@ sys.path.append(os.path.join(os.path.dirname(__file__), "order_tracking"))
 sys.path.append(os.path.join(os.path.dirname(__file__), "gui"))
 sys.path.append(os.path.join(os.path.dirname(__file__), "database"))
 
-from register_face import register_new_guest
-from checkin_order import checkin_and_order
-from admin_dashboard import launch_dashboard
-from setup_db import setup_database
+from guest_face_system.register_face import register_new_guest
+from guest_face_system.checkin_order import checkin_and_order
+from gui.admin_dashboard import launch_dashboard
+from database.setup_db import setup_database
 
 def main():
     setup_database()  # Initialize the database and tables
