@@ -1,37 +1,53 @@
-import os
 import cv2
-import guest_face_system
+import os
 import sqlite3
+from datetime import datetime
 
 DB_PATH = os.path.join("database", "guests.db")
-FACE_DIR = os.path.join("assets", "guest_faces")
+FACES_DIR = os.path.join("assets", "guest_faces")
 
-os.makedirs(FACE_DIR, exist_ok=True)
-
-def register_guest():
-    name = input("Enter guest name: ")
-
-    cam = cv2.VideoCapture(0)
-    print("Capturing face. Press 's' to save the face.")
-    while True:
-        ret, frame = cam.read()
-        if not ret:
-            print("Failed to access camera")
-            break
-        cv2.imshow("Capture Face", frame)
-        key = cv2.waitKey(1)
-        if key == ord('s'):
-            face_path = os.path.join(FACE_DIR, f"{name}.jpg")
-            cv2.imwrite(face_path, frame)
-            break
-
-    cam.release()
-    cv2.destroyAllWindows()
-
-    # Add guest to database
+def create_guest_record(name):
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
-    cursor.execute("INSERT INTO guests (name, visits, last_visit) VALUES (?, ?, DATE('now'))", (name, 1))
+    cursor.execute("INSERT INTO guests (name, visits, last_visit) VALUES (?, ?, ?)",
+                   (name, 1, datetime.now().strftime("%Y-%m-%d %H:%M:%S")))
     conn.commit()
+    guest_id = cursor.lastrowid
     conn.close()
-    print(f"{name} registered successfully.")
+    return guest_id
+
+def register_guest():
+    name = input("Enter guest name: ").strip()
+    folder_name = name.replace(" ", "__")  # Use __ for folder name
+    guest_dir = os.path.join(FACES_DIR, folder_name)
+    os.makedirs(guest_dir, exist_ok=True)
+
+    guest_id = create_guest_record(name)
+    print("📸 Press 's' to save photo, 'q' to cancel.")
+
+    cap = cv2.VideoCapture(0)
+    count = 0
+
+    while True:
+        ret, frame = cap.read()
+        if not ret:
+            print("❌ Failed to capture image.")
+            break
+
+        cv2.imshow("Register Guest", frame)
+        key = cv2.waitKey(1)
+
+        if key & 0xFF == ord('s'):
+            img_path = os.path.join(guest_dir, f"{folder_name}_{count}.jpg")
+            cv2.imwrite(img_path, frame)
+            print(f"✅ Image saved to: {img_path}")
+            count += 1
+            if count >= 5:  # Collect 5 images max
+                break
+
+        elif key & 0xFF == ord('q'):
+            break
+
+    cap.release()
+    cv2.destroyAllWindows()
+    print("✅ Guest registration complete.")
