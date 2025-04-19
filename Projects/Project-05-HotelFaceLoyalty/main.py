@@ -1,6 +1,3 @@
-# main.py
-
-from gui.admin_dashboard import launch_dashboard
 from guest_face_system.checkin_order import checkin_and_order
 from guest_face_system.register_face import register_new_guest
 
@@ -13,18 +10,17 @@ def main():
         print("0. Exit")
 
         choice = input("Enter your choice: ")
-
         if choice == '1':
-            launch_dashboard()
+            print("Admin Dashboard - Coming Soon!")
         elif choice == '2':
             checkin_and_order()
         elif choice == '3':
-            register_new_guest()
+            name = input("Enter guest name to register: ")
+            register_new_guest(name)
         elif choice == '0':
-            print("Exiting...")
             break
         else:
-            print("Invalid choice. Try again!")
+            print("Invalid choice. Try again.")
 
 if __name__ == "__main__":
     main()

@@ -1,28 +1,14 @@
-# face_recognition/checkin_order.py
+# guest_face_system/checkin_order.py
 
-import guest_face_system
 import cv2
 import os
 import sqlite3
 from datetime import datetime
+from deepface import DeepFace
 from order_tracking.track_order import track_order
 
 DB_PATH = os.path.join("database", "guests.db")
 KNOWN_FACES_DIR = os.path.join("assets", "guest_faces")
-
-def load_known_faces():
-    known_encodings = []
-    known_names = []
-
-    for name in os.listdir(KNOWN_FACES_DIR):
-        for filename in os.listdir(os.path.join(KNOWN_FACES_DIR, name)):
-            image_path = os.path.join(KNOWN_FACES_DIR, name, filename)
-            image = guest_face_system.load_image_file(image_path)
-            encoding = guest_face_system.face_encodings(image)[0]
-            known_encodings.append(encoding)
-            known_names.append(name)
-
-    return known_encodings, known_names
 
 def get_guest_id(name):
     conn = sqlite3.connect(DB_PATH)
@@ -40,42 +26,51 @@ def update_guest_visit(name):
     conn.commit()
     conn.close()
 
-def checkin_and_order():
-    known_encodings, known_names = load_known_faces()
-    video = cv2.VideoCapture(0)
+def capture_temp_image(filename="temp.jpg"):
+    cam = cv2.VideoCapture(0)
+    if not cam.isOpened():
+        print("Cannot open camera.")
+        return None
 
-    print("Scanning...")
-
+    print("Capturing image for check-in...")
     while True:
-        ret, frame = video.read()
+        ret, frame = cam.read()
         if not ret:
+            print("Failed to grab frame.")
             break
-
-        rgb = frame[:, :, ::-1]
-        faces = guest_face_system.face_locations(rgb)
-        encodings = guest_face_system.face_encodings(rgb, faces)
-
-        for encoding in encodings:
-            matches = guest_face_system.compare_faces(known_encodings, encoding)
-            if True in matches:
-                match_index = matches.index(True)
-                name = known_names[match_index]
-                print(f"Welcome back, {name}!")
-
-                update_guest_visit(name)
-                guest_id = get_guest_id(name)
-                if guest_id:
-                    track_order(guest_id)
-                else:
-                    print("Guest ID not found in database.")
-                video.release()
-                cv2.destroyAllWindows()
-                return
-
         cv2.imshow("Check-in Camera", frame)
-        if cv2.waitKey(1) & 0xFF == ord('q'):
+        if cv2.waitKey(1) & 0xFF == ord('s'):
+            cv2.imwrite(filename, frame)
             break
 
-    video.release()
+    cam.release()
     cv2.destroyAllWindows()
-    print("Face not recognized.")
+    return filename if os.path.exists(filename) else None
+
+def checkin_and_order():
+    temp_img_path = capture_temp_image()
+    if not temp_img_path:
+        print("Image capture failed.")
+        return
+
+    try:
+        result = DeepFace.find(img_path=temp_img_path, db_path=KNOWN_FACES_DIR, enforce_detection=False)
+        if result and not result[0].empty:
+            guest_path = result[0].iloc[0]['identity']
+            guest_name = os.path.basename(os.path.dirname(guest_path))  # Assuming folder name = guest name
+
+            print(f"Welcome back, {guest_name}!")
+            update_guest_visit(guest_name)
+            guest_id = get_guest_id(guest_name)
+            if guest_id:
+                track_order(guest_id)
+            else:
+                print("Guest ID not found in database.")
+        else:
+            print("Face not recognized.")
+
+    except Exception as e:
+        print(f"Recognition failed: {e}")
+
+    if os.path.exists(temp_img_path):
+        os.remove(temp_img_path)
