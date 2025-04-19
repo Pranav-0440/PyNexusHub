@@ -1,7 +1,7 @@
 # guest_face_system/checkin_order.py
 
-import os
 import cv2
+import os
 import sqlite3
 from datetime import datetime
 from deepface import DeepFace
@@ -21,64 +21,57 @@ def get_guest_id(name):
 def update_guest_visit(name):
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
-    cursor.execute(
-        "UPDATE guests SET visits = visits + 1, last_visit = ? WHERE name = ?",
-        (datetime.now().strftime("%Y-%m-%d %H:%M:%S"), name)
-    )
+    cursor.execute("UPDATE guests SET visits = visits + 1, last_visit = ? WHERE name = ?", 
+                   (datetime.now().strftime("%Y-%m-%d %H:%M:%S"), name))
     conn.commit()
     conn.close()
 
-def extract_name_from_path(path):
-    folder = os.path.basename(os.path.dirname(path))
-    return folder.replace("_", " ")
-
 def checkin_and_order():
-    cap = cv2.VideoCapture(0)
-    print("🔍 Scanning for face. Press 'q' to cancel.")
+    print("🔍 Starting face recognition...")
+
+    video = cv2.VideoCapture(0)
+    if not video.isOpened():
+        print("❌ Could not access webcam.")
+        return
 
     while True:
-        ret, frame = cap.read()
+        ret, frame = video.read()
         if not ret:
-            print("❌ Failed to read from camera.")
             break
 
-        cv2.imshow("Check-in Camera", frame)
-
-        # Save a temp image to compare
-        temp_img_path = "temp.jpg"
-        cv2.imwrite(temp_img_path, frame)
+        # Save current frame temporarily for DeepFace to process
+        temp_path = "temp_frame.jpg"
+        cv2.imwrite(temp_path, frame)
 
         try:
-            result = DeepFace.find(
-                img_path=temp_img_path,
-                db_path=KNOWN_FACES_DIR,
-                enforce_detection=True,
-                detector_backend="opencv"  # or "mediapipe" or "retinaface"
-            )
+            result = DeepFace.find(img_path=temp_path, db_path=KNOWN_FACES_DIR, enforce_detection=False)
 
-            if len(result[0]) > 0:
-                matched_path = result[0].iloc[0]["identity"]
-                guest_name = extract_name_from_path(matched_path)
-                print(f"✅ Welcome back, {guest_name}!")
+            if len(result) > 0 and not result[0].empty:
+                match_info = result[0].iloc[0]
+                identity_path = match_info["identity"]
+                name_folder = os.path.basename(os.path.dirname(identity_path)).replace("_", " ")
+                print(f"👋 Welcome back, {name_folder}!")
 
-                update_guest_visit(guest_name)
-                guest_id = get_guest_id(guest_name)
+                update_guest_visit(name_folder)
+                guest_id = get_guest_id(name_folder)
+
                 if guest_id:
                     track_order(guest_id)
                 else:
                     print("⚠️ Guest ID not found in database.")
 
-                cap.release()
-                cv2.destroyAllWindows()
-                os.remove(temp_img_path)
-                return
+                os.remove(temp_path)
+                break
 
         except Exception as e:
-            print("⚠️ Face not detected or comparison failed:", str(e))
+            print("Recognition error:", e)
 
+        cv2.imshow("🔎 Check-in Camera", frame)
         if cv2.waitKey(1) & 0xFF == ord('q'):
             break
 
-    cap.release()
+    video.release()
     cv2.destroyAllWindows()
-    print("👤 Face not recognized or cancelled.")
+    if os.path.exists(temp_path):
+        os.remove(temp_path)
+    print("📷 Session ended.")
