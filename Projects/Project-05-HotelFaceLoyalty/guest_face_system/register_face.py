@@ -1,3 +1,5 @@
+# guest_face_system/register_face.py
+
 import cv2
 import os
 import sqlite3
@@ -13,9 +15,9 @@ def register_new_guest():
         print("❌ Invalid name. Please enter a valid full name.")
         return
 
-    # Create guest folder
-    os.makedirs(FACE_DIR, exist_ok=True)
-    guest_folder = os.path.join(FACE_DIR, name.replace(" ", "_"))
+    # Standardize folder name
+    folder_name = name.replace(" ", "_")
+    guest_folder = os.path.join(FACE_DIR, folder_name)
     os.makedirs(guest_folder, exist_ok=True)
 
     # Insert guest into DB
@@ -47,7 +49,7 @@ def register_new_guest():
         key = cv2.waitKey(1) & 0xFF
 
         if key == ord('s'):
-            img_name = f"{name.replace(' ', '_')}_{guest_id}.jpg"
+            img_name = f"{folder_name}_{guest_id}.jpg"
             img_path = os.path.join(guest_folder, img_name)
             cv2.imwrite(img_path, frame)
             print(f"✅ Image saved to: {img_path}")
