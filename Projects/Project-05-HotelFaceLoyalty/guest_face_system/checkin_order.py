@@ -1,5 +1,3 @@
-# guest_face_system/checkin_order.py
-
 import cv2
 import os
 import sqlite3
@@ -49,7 +47,9 @@ def checkin_and_order():
             if len(result) > 0 and not result[0].empty:
                 match_info = result[0].iloc[0]
                 identity_path = match_info["identity"]
-                name_folder = os.path.basename(os.path.dirname(identity_path)).replace("_", " ")
+                
+                # Folder name is like "Pranav__ghorpade", replace __ with space
+                name_folder = os.path.basename(os.path.dirname(identity_path)).replace("__", " ")
                 print(f"👋 Welcome back, {name_folder}!")
 
                 update_guest_visit(name_folder)
