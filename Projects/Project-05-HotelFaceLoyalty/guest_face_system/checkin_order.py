@@ -1,6 +1,6 @@
 # face_recognition/checkin_order.py
 
-import face_recognition
+import guest_face_system
 import cv2
 import os
 import sqlite3
@@ -17,8 +17,8 @@ def load_known_faces():
     for name in os.listdir(KNOWN_FACES_DIR):
         for filename in os.listdir(os.path.join(KNOWN_FACES_DIR, name)):
             image_path = os.path.join(KNOWN_FACES_DIR, name, filename)
-            image = face_recognition.load_image_file(image_path)
-            encoding = face_recognition.face_encodings(image)[0]
+            image = guest_face_system.load_image_file(image_path)
+            encoding = guest_face_system.face_encodings(image)[0]
             known_encodings.append(encoding)
             known_names.append(name)
 
@@ -52,11 +52,11 @@ def checkin_and_order():
             break
 
         rgb = frame[:, :, ::-1]
-        faces = face_recognition.face_locations(rgb)
-        encodings = face_recognition.face_encodings(rgb, faces)
+        faces = guest_face_system.face_locations(rgb)
+        encodings = guest_face_system.face_encodings(rgb, faces)
 
         for encoding in encodings:
-            matches = face_recognition.compare_faces(known_encodings, encoding)
+            matches = guest_face_system.compare_faces(known_encodings, encoding)
             if True in matches:
                 match_index = matches.index(True)
                 name = known_names[match_index]

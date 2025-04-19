@@ -1,8 +1,8 @@
 # main.py
 
 from gui.admin_dashboard import launch_dashboard
-from face_recognition.checkin_order import checkin_and_order
-from face_recognition.register_face import register_new_guest
+from guest_face_system.checkin_order import checkin_and_order
+from guest_face_system.register_face import register_new_guest
 
 def main():
     while True:

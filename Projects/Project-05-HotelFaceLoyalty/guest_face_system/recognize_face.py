@@ -2,7 +2,7 @@
 
 import os
 import cv2
-import face_recognition
+import guest_face_system
 import sqlite3
 from datetime import datetime
 
@@ -16,8 +16,8 @@ def load_known_faces():
     for filename in os.listdir(FACE_DIR):
         if filename.endswith(".jpg"):
             image_path = os.path.join(FACE_DIR, filename)
-            image = face_recognition.load_image_file(image_path)
-            encoding = face_recognition.face_encodings(image)[0]
+            image = guest_face_system.load_image_file(image_path)
+            encoding = guest_face_system.face_encodings(image)[0]
             known_encodings.append(encoding)
             guest_names.append(os.path.splitext(filename)[0])
     
@@ -36,11 +36,11 @@ def recognize_guest():
             break
 
         rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-        face_locations = face_recognition.face_locations(rgb_frame)
-        face_encodings = face_recognition.face_encodings(rgb_frame, face_locations)
+        face_locations = guest_face_system.face_locations(rgb_frame)
+        face_encodings = guest_face_system.face_encodings(rgb_frame, face_locations)
 
         for face_encoding in face_encodings:
-            matches = face_recognition.compare_faces(known_encodings, face_encoding)
+            matches = guest_face_system.compare_faces(known_encodings, face_encoding)
             if True in matches:
                 match_index = matches.index(True)
                 name = guest_names[match_index]

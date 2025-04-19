@@ -1,6 +1,6 @@
 import os
 import cv2
-import face_recognition
+import guest_face_system
 import sqlite3
 
 DB_PATH = os.path.join("database", "guests.db")
