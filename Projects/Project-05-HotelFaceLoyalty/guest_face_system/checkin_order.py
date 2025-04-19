@@ -32,43 +32,59 @@ def checkin_and_order():
         print("❌ Could not access webcam.")
         return
 
+    temp_path = "temp_frame.jpg"
+
     while True:
         ret, frame = video.read()
         if not ret:
+            print("❌ Failed to read frame from webcam.")
             break
-
-        # Save current frame temporarily for DeepFace to process
-        temp_path = "temp_frame.jpg"
-        cv2.imwrite(temp_path, frame)
-
-        try:
-            result = DeepFace.find(img_path=temp_path, db_path=KNOWN_FACES_DIR, enforce_detection=False)
-
-            if len(result) > 0 and not result[0].empty:
-                match_info = result[0].iloc[0]
-                identity_path = match_info["identity"]
-                
-                # Folder name is like "Pranav__ghorpade", replace __ with space
-                name_folder = os.path.basename(os.path.dirname(identity_path)).replace("__", " ")
-                print(f"👋 Welcome back, {name_folder}!")
-
-                update_guest_visit(name_folder)
-                guest_id = get_guest_id(name_folder)
-
-                if guest_id:
-                    track_order(guest_id)
-                else:
-                    print("⚠️ Guest ID not found in database.")
-
-                os.remove(temp_path)
-                break
-
-        except Exception as e:
-            print("Recognition error:", e)
 
         cv2.imshow("🔎 Check-in Camera", frame)
-        if cv2.waitKey(1) & 0xFF == ord('q'):
+        key = cv2.waitKey(1) & 0xFF
+
+        if key == ord('q'):
+            print("🛑 Quit requested.")
             break
+
+        if key == ord('s'):
+            print("📸 's' pressed: Capturing and processing frame...")
+
+            cv2.imwrite(temp_path, frame)
+            print("✅ Frame saved for recognition.")
+
+            try:
+                result = DeepFace.find(
+                    img_path=temp_path,
+                    db_path=KNOWN_FACES_DIR,
+                    enforce_detection=False
+                )
+
+                print("🔍 DeepFace search complete.")
+                if len(result) > 0:
+                    print("🔍 Result DataFrame shape:", result[0].shape)
+
+                if len(result) > 0 and not result[0].empty:
+                    match_info = result[0].iloc[0]
+                    identity_path = match_info["identity"]
+                    name_folder = os.path.basename(os.path.dirname(identity_path)).replace("__", " ")
+                    print(f"👋 Welcome back, {name_folder}!")
+
+                    update_guest_visit(name_folder)
+                    guest_id = get_guest_id(name_folder)
+
+                    if guest_id:
+                        print(f"🧾 Guest ID {guest_id} found. Launching order tracking...")
+                        track_order(guest_id)
+                    else:
+                        print("⚠️ Guest ID not found in database.")
+
+                    break
+                else:
+                    print("❌ No matching face found. Please try again.")
+
+            except Exception as e:
+                print("⚠️ DeepFace error:", e)
 
     video.release()
     cv2.destroyAllWindows()
